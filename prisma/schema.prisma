@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  name      String?
+  email     String     @unique
+  password  String
+  image     String?
+  role      String     @default("USER")
+  properties Property[]
+  favorites Favorite[]
+  createdAt DateTime   @default(now())
+}
+
+model Property {
+  id           String         @id @default(cuid())
+  title        String
+  description  String
+  price        Decimal
+  address      String
+  city         String
+  bedrooms     Int            @default(0)
+  bathrooms    Int            @default(0)
+  squareFeet   Float?
+  status       String         @default("FOR_SALE")
+  availability String         @default("available") // available, sold, rented, reserved
+  type         String
+  images       Image[]
+  
+  // Amenities
+  airConditioners Int     @default(0)
+  waterHeaters    Int     @default(0)
+  parkingSpots    Int     @default(0)
+  furniture       String  @default("none") // none, partial, full
+  appliances      String  @default("none") // none, partial, full
+  petFriendly     String  @default("no")   // no, yes, negotiable
+
+  userId       String
+  user         User           @relation(fields: [userId], references: [id])
+  favorites    Favorite[]
+  createdAt    DateTime       @default(now())
+}
+
+model Image {
+  id         String   @id @default(cuid())
+  url        String
+  isMain     Boolean  @default(false)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id])
+
+  @@unique([userId, propertyId])
+}
