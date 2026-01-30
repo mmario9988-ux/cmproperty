@@ -1,134 +1,139 @@
-import Link from 'next/link';
-import { ArrowRight, MapPin } from 'lucide-react';
-import Image from 'next/image';
+import Link from "next/link"
+import Image from "next/image"
+import { prisma } from "@/lib/prisma"
+import { Hero } from "@/components/home/Hero"
+import { PropertyCard } from "@/components/property/PropertyCard"
+import { ContactSection } from "@/components/home/ContactSection"
+import { Phone, MessageCircle, ArrowRight, Star } from "lucide-react"
 
-// ข้อมูลจำลอง 6 หลัง (ให้หน้าเว็บดูเต็มสวย)
-const mockProperties = [
-    {
-        id: 1,
-        title: "บ้านเดี่ยว ใกล้แยกรวมโชค",
-        price: 15000,
-        location: "รวมโชค, เชียงใหม่",
-        image: "https://images.unsplash.com/photo-1580587771525-78b9dba3b91d?auto=format&fit=crop&w=800&q=80",
-        bedrooms: 3,
-        bathrooms: 2,
+export const dynamic = 'force-dynamic'
+
+export default async function Home() {
+  const featuredProperties = await prisma.property.findMany({
+    where: {
+      status: {
+        in: ['FOR_SALE', 'FOR_RENT']
+      }
     },
-    {
-        id: 2,
-        title: "ทาวน์โฮม สไตล์มินิมอล",
-        price: 12000,
-        location: "สันทราย, เชียงใหม่",
-        image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80",
-        bedrooms: 2,
-        bathrooms: 2,
+    orderBy: {
+      createdAt: 'desc'
     },
-    {
-        id: 3,
-        title: "บ้านเช่า หางดง วิวดอย",
-        price: 18000,
-        location: "หางดง, เชียงใหม่",
-        image: "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=800&q=80",
-        bedrooms: 4,
-        bathrooms: 3,
-    },
-    {
-        id: 4,
-        title: "บ้านเดี่ยว โซนแม่ริม",
-        price: 25000,
-        location: "แม่ริม, เชียงใหม่",
-        image: "https://images.unsplash.com/photo-1600596542815-e32cb5313d5b?auto=format&fit=crop&w=800&q=80",
-        bedrooms: 3,
-        bathrooms: 3,
-    },
-    {
-        id: 5,
-        title: "บ้านพักตากอากาศ สารภี",
-        price: 14000,
-        location: "สารภี, เชียงใหม่",
-        image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80",
-        bedrooms: 2,
-        bathrooms: 1,
-    },
-    {
-        id: 6,
-        title: "ทาวน์โฮมใหม่ ดอยสะเก็ด",
-        price: 9500,
-        location: "ดอยสะเก็ด, เชียงใหม่",
-        image: "https://images.unsplash.com/photo-1583608205776-bfd35f0d9f83?auto=format&fit=crop&w=800&q=80",
-        bedrooms: 2,
-        bathrooms: 2,
+    take: 6,
+    include: {
+      images: true,
     }
-];
+  })
 
-export default function Home() {
-    const properties = mockProperties;
+  // Normalize property data for PropertyCard
+  const properties = featuredProperties.map(p => ({
+    id: p.id,
+    title: p.title,
+    price: Number(p.price),
+    address: p.address,
+    bedrooms: p.bedrooms,
+    bathrooms: p.bathrooms,
+    squareFeet: p.squareFeet || 0,
+    image: p.images[0]?.url || '/placeholder-house.jpg',
+    status: p.status as "FOR_SALE" | "FOR_RENT",
+    availability: p.availability,
+    airConditioners: p.airConditioners,
+    waterHeaters: p.waterHeaters,
+    parkingSpots: p.parkingSpots,
+    furniture: p.furniture,
+    appliances: p.appliances,
+    petFriendly: p.petFriendly,
+  }))
 
-    return (
-        <div className="flex flex-col min-h-screen font-sans">
-            {/* Hero Section */}
-            <section className="relative h-[600px] flex items-center justify-center text-white">
-                <div className="absolute inset-0 bg-black/50 z-10" />
-                <div
-                    className="absolute inset-0 bg-cover bg-center z-0"
-                    style={{ backgroundImage: 'url("https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=1920&q=80")' }}
-                />
+  return (
+    <main className="min-h-screen bg-slate-50">
+      <Hero />
 
-                <div className="relative z-20 container mx-auto px-4 text-center">
-                    <h1 className="text-5xl md:text-6xl font-extrabold mb-6 leading-tight">
-                        หาบ้านเช่าเชียงใหม่ <br />
-                        <span className="text-yellow-400">คัดสรรทำเลดี ราคาคุ้มค่า</span>
-                    </h1>
-                    <p className="text-xl md:text-2xl mb-8 text-gray-200 max-w-2xl mx-auto">
-                        เรามีบ้านให้เลือกมากมาย ครบทุกความต้องการ พร้อมเข้าอยู่ได้ทันที
-                    </p>
-                    <div className="flex gap-4 justify-center">
-                        <Link
-                            href="/#properties"
-                            className="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-4 px-8 rounded-full transition-all transform hover:scale-105 flex items-center gap-2"
-                        >
-                            ดูบ้านว่างทั้งหมด <ArrowRight className="w-5 h-5" />
-                        </Link>
-                    </div>
-                </div>
-            </section>
-
-            {/* Featured Properties */}
-            <section id="properties" className="py-20 bg-gray-50">
-                <div className="container mx-auto px-4">
-                    <h2 className="text-3xl font-bold text-center mb-12 text-gray-800">บ้านแนะนำล่าสุด</h2>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {properties.map((property) => (
-                            <div key={property.id} className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow group">
-                                <div className="relative h-64 overflow-hidden">
-                                    <Image
-                                        src={property.image}
-                                        alt={property.title}
-                                        fill
-                                        className="object-cover transition-transform group-hover:scale-110"
-                                    />
-                                    <div className="absolute top-4 right-4 bg-yellow-400 text-black font-bold px-4 py-2 rounded-lg z-10">
-                                        ฿{property.price.toLocaleString()}/เดือน
-                                    </div>
-                                </div>
-                                <div className="p-6">
-                                    <div className="flex items-center gap-2 text-gray-500 mb-2">
-                                        <MapPin className="w-4 h-4" />
-                                        <span>{property.location}</span>
-                                    </div>
-                                    <h3 className="text-xl font-bold mb-4 text-gray-800">{property.title}</h3>
-                                    <div className="flex justify-between items-center border-t pt-4 text-gray-600">
-                                        <div className="flex gap-4">
-                                            <span>🛏️ {property.bedrooms} นอน</span>
-                                            <span>🚿 {property.bathrooms} น้ำ</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
+      {/* Featured Properties Section */}
+      <section className="py-16 md:py-24 container mx-auto px-4">
+        <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-4">
+          <div>
+            <h2 className="text-3xl md:text-4xl font-bold text-slate-900 mb-3 tracking-tight">
+              อสังหาริมทรัพย์แนะนำ
+            </h2>
+            <p className="text-slate-600 text-lg">
+              บ้านและคอนโดคัดพิเศษ อัปเดตล่าสุด
+            </p>
+          </div>
+          <Link
+            href="/properties"
+            className="group flex items-center gap-2 text-indigo-600 font-semibold hover:text-indigo-700 transition-colors"
+          >
+            ดูทั้งหมด
+            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </Link>
         </div>
-    );
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {properties.map((property) => (
+            <Link key={property.id} href={`/properties/${property.id}`} className="transform hover:-translate-y-1 transition-transform duration-300">
+              <PropertyCard property={property} />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Agent Profile Section */}
+      <section className="py-20 bg-white relative overflow-hidden">
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-20">
+            <div className="relative w-full max-w-md lg:w-1/2 aspect-[4/5] lg:aspect-square flex-shrink-0">
+              <div className="absolute inset-0 bg-indigo-600 rounded-3xl transform rotate-3 opacity-10"></div>
+              <div className="absolute inset-0 bg-purple-600 rounded-3xl transform -rotate-3 opacity-10"></div>
+              <Image
+                src="/lek-profile.jpg"
+                alt="Lek Wanida - Real Estate Agent"
+                fill
+                className="object-cover rounded-3xl shadow-2xl border-4 border-white"
+                priority
+              />
+              <div className="absolute -bottom-6 -right-6 bg-white p-4 rounded-2xl shadow-xl flex items-center gap-3 animate-bounce-slow">
+                <div className="bg-yellow-100 p-2 rounded-full">
+                  <Star className="w-6 h-6 text-yellow-500 fill-yellow-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-slate-500 font-medium">Experience</p>
+                  <p className="text-lg font-bold text-slate-800">10+ Years</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 text-center lg:text-left">
+              <span className="inline-block px-4 py-2 rounded-full bg-indigo-50 text-indigo-700 font-semibold text-sm mb-6 border border-indigo-100">
+                Professional Agent
+              </span>
+              <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6 leading-tight">
+                เล็ก วนิดา
+                <br />
+                <span className="text-slate-400 font-medium text-2xl md:text-3xl block mt-2">
+                  ตัวแทนที่คุณวางใจ
+                </span>
+              </h2>
+              <p className="text-slate-600 text-lg mb-8 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                "เราเข้าใจดีว่าการหาบ้านไม่ใช่แค่เรื่องของสถานที่ แต่คือการค้นหาความสุขและการเริ่มต้นใหม่ เราพร้อมดูแลคุณด้วยความจริงใจ ในทุกขั้นตอนของการซื้อ-ขาย-เช่า"
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                <a href="tel:0891234567" className="flex items-center justify-center gap-3 bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-xl font-bold transition-all shadow-lg hover:shadow-xl hover:-translate-y-1">
+                  <Phone className="w-5 h-5" />
+                  089-123-4567
+                </a>
+                <a href="https://line.me/ti/p/yourid" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-3 bg-[#06C755] hover:bg-[#05b64d] text-white px-8 py-4 rounded-xl font-bold transition-all shadow-lg hover:shadow-xl hover:-translate-y-1">
+                  <MessageCircle className="w-5 h-5" />
+                  Line ID: lek.realestate
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Form Section */}
+      <ContactSection />
+    </main>
+  )
 }

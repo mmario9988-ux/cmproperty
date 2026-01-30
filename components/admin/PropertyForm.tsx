@@ -1,445 +1,270 @@
 "use client"
 
+import { useState } from "react"
 import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
-import Link from "next/link"
-import { useActionState, useState, ChangeEvent } from "react"
-import { createProperty, updateProperty, State } from "@/lib/actions/property"
+import { useRouter } from "next/navigation"
+import { Loader2, Save, X, Plus, Trash } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Loader2, X, UploadCloud } from "lucide-react"
-import Image from "next/image"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 
-const FormSchema = z.object({
-    title: z.string().min(3, "Title is required"),
-    description: z.string().min(10, "Description is required"),
-    price: z.coerce.number().positive("Price must be positive"),
-    type: z.enum(["HOUSE", "CONDO", "TOWNHOUSE", "LAND", "COMMERCIAL"]),
-    status: z.enum(["FOR_SALE", "FOR_RENT"]),
-    availability: z.enum(["available", "sold", "rented", "reserved"]),
-    address: z.string().min(5, "Address is required"),
-    city: z.string().min(2, "City is required"),
-    bedrooms: z.coerce.number().int().min(0, "Cannot be negative"),
-    bathrooms: z.coerce.number().int().min(0, "Cannot be negative"),
-    squareFeet: z.preprocess(
-        (a) => (a === "" ? undefined : Number(a)),
-        z.number().positive().optional()
-    ),
+interface PropertyFormData {
+    title: string
+    description: string
+    price: number
+    address: string
+    city: string
+    bedrooms: number
+    bathrooms: number
+    squareFeet: number
+    status: string
+    availability: string
+    type: string
     // Amenities
-    airConditioners: z.coerce.number().int().min(0),
-    waterHeaters: z.coerce.number().int().min(0),
-    parkingSpots: z.coerce.number().int().min(0),
-    furniture: z.enum(["none", "partial", "full"]),
-    appliances: z.enum(["none", "partial", "full"]),
-    petFriendly: z.enum(["no", "yes", "negotiable"]),
-})
-
-// We need to define the shape of initialData. 
-// It comes from Prisma, so it has standard fields + images relation.
-interface PropertyFormProps {
-    initialData?: {
-        id: string
-        title: string
-        description: string
-        price: number
-        type: string
-        status: string
-        availability: string
-        address: string
-        city: string
-        bedrooms: number
-        bathrooms: number
-
-        squareFeet?: number | null
-        // Amenities
-        airConditioners: number
-        waterHeaters: number
-        parkingSpots: number
-        furniture: string
-        appliances: string
-        petFriendly: string
-        images: { url: string, isMain: boolean }[]
-    }
+    airConditioners: number
+    waterHeaters: number
+    parkingSpots: number
+    furniture: string
+    appliances: string
+    petFriendly: string
+    // Images
+    imageUrls: string[]
 }
 
-export function PropertyForm({ initialData }: PropertyFormProps) {
-    const initialState: State = { message: null, errors: {} }
+interface PropertyFormProps {
+    initialData?: any
+    isEditing?: boolean
+}
 
-    // Choose action based on mode
-    const action = initialData
-        ? updateProperty.bind(null, initialData.id)
-        : createProperty
+export function PropertyForm({ initialData, isEditing = false }: PropertyFormProps) {
+    const router = useRouter()
+    const [isLoading, setIsLoading] = useState(false)
+    const [imageUrls, setImageUrls] = useState<string[]>(initialData?.images?.map((img: any) => img.url) || [""])
 
-    const [state, formAction, isPending] = useActionState(action, initialState)
-
-    const [files, setFiles] = useState<File[]>([])
-    // Initialize previews from initialData if available
-    const [previews, setPreviews] = useState<string[]>(
-        initialData?.images.map(img => img.url) || []
-    )
-
-    const {
-        register,
-        formState: { errors },
-    } = useForm({
-        resolver: zodResolver(FormSchema),
-        defaultValues: initialData ? {
-            title: initialData.title,
-            description: initialData.description,
-            price: Number(initialData.price),
-            type: initialData.type as any,
-            status: initialData.status as any,
-            availability: initialData.availability as any,
-            address: initialData.address,
-            city: initialData.city,
-            bedrooms: initialData.bedrooms,
-            bathrooms: initialData.bathrooms,
-            squareFeet: initialData.squareFeet || undefined,
-            airConditioners: initialData.airConditioners,
-            waterHeaters: initialData.waterHeaters,
-            parkingSpots: initialData.parkingSpots,
-            furniture: initialData.furniture as any,
-            appliances: initialData.appliances as any,
-            petFriendly: initialData.petFriendly as any,
-        } : {
-            status: "FOR_SALE",
+    const { register, handleSubmit, formState: { errors } } = useForm<PropertyFormData>({
+        defaultValues: initialData || {
+            title: "",
+            description: "",
+            price: 0,
+            address: "",
+            city: "Chiang Mai",
+            bedrooms: 1,
+            bathrooms: 1,
+            squareFeet: 30,
+            status: "FOR_RENT",
             availability: "available",
-            type: "HOUSE",
-            bedrooms: 0,
-            bathrooms: 0,
-            // Defaults
-            airConditioners: 0,
-            waterHeaters: 0,
+            type: "Condo",
+            airConditioners: 1,
+            waterHeaters: 1,
             parkingSpots: 0,
-            furniture: "none",
-            appliances: "none",
-            petFriendly: "no",
+            furniture: "fully",
+            appliances: "standard",
+            petFriendly: "no"
         }
     })
 
-    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files.length > 0) {
-            const newFiles = Array.from(e.target.files)
+    const handleAddImage = () => {
+        setImageUrls([...imageUrls, ""])
+    }
 
-            // Append new files
-            setFiles(prev => [...prev, ...newFiles])
+    const handleRemoveImage = (index: number) => {
+        const newUrls = [...imageUrls]
+        newUrls.splice(index, 1)
+        setImageUrls(newUrls)
+    }
 
-            // Generate previews for new files
-            const newPreviews = newFiles.map(file => URL.createObjectURL(file))
-            setPreviews(prev => [...prev, ...newPreviews])
+    const handleImageChange = (index: number, value: string) => {
+        const newUrls = [...imageUrls]
+        newUrls[index] = value
+        setImageUrls(newUrls)
+    }
+
+    const onSubmit = async (data: PropertyFormData) => {
+        setIsLoading(true)
+        try {
+            const formData = {
+                ...data,
+                price: Number(data.price),
+                bedrooms: Number(data.bedrooms),
+                bathrooms: Number(data.bathrooms),
+                squareFeet: Number(data.squareFeet),
+                airConditioners: Number(data.airConditioners),
+                waterHeaters: Number(data.waterHeaters),
+                parkingSpots: Number(data.parkingSpots),
+                images: imageUrls.filter(url => url.trim() !== "").map(url => ({ url }))
+            }
+
+            const url = isEditing ? `/api/properties/${initialData.id}` : "/api/properties"
+            const method = isEditing ? "PUT" : "POST"
+
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(formData)
+            })
+
+            if (res.ok) {
+                router.push("/admin/properties")
+                router.refresh()
+            } else {
+                alert("Something went wrong")
+            }
+        } catch (error) {
+            console.error(error)
+            alert("Error saving property")
+        } finally {
+            setIsLoading(false)
         }
     }
 
-    const removeFile = (index: number) => {
-        setFiles(prev => prev.filter((_, i) => i !== index))
-
-        // Revoke URL to prevent memory leaks
-        URL.revokeObjectURL(previews[index])
-        setPreviews(prev => prev.filter((_, i) => i !== index))
-    }
-
     return (
-        <form action={formAction} className="space-y-8">
-            <div className="bg-white p-8 rounded-xl shadow-sm border border-slate-200">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-8 max-w-4xl">
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
+                <h3 className="text-lg font-semibold text-slate-900 border-b pb-2">Basic Information</h3>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Title */}
-                    <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Title</label>
-                        <input
-                            {...register("title")}
-                            type="text"
-                            placeholder="e.g. Modern Villa with Sea View"
-                            className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white"
-                        />
-                        {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title.message}</p>}
-                        {state.errors?.title && <p className="text-red-500 text-xs mt-1">{state.errors.title[0]}</p>}
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Property Title</label>
+                        <Input {...register("title", { required: true })} placeholder="e.g. Luxury Condo near Nimman" />
                     </div>
 
-                    {/* Price */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">ราคา (บาท)</label>
-                        <input
-                            {...register("price")}
-                            type="number"
-                            placeholder="เช่น 2500000"
-                            className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white"
-                        />
-                        {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price.message}</p>}
-                        {state.errors?.price && <p className="text-red-500 text-xs mt-1">{state.errors.price[0]}</p>}
-
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Price (THB)</label>
+                        <Input type="number" {...register("price", { required: true })} />
                     </div>
 
-                    {/* Type & Status */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Type</label>
-                            <select
-                                {...register("type")}
-                                className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
-                            >
-                                <option value="HOUSE">House</option>
-                                <option value="CONDO">Condo</option>
-                                <option value="TOWNHOUSE">Townhouse</option>
-                                <option value="LAND">Land</option>
-                                <option value="COMMERCIAL">Commercial</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Status</label>
-                            <select
-                                {...register("status")}
-                                className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
-                            >
-                                <option value="FOR_SALE">For Sale</option>
-                                <option value="FOR_RENT">For Rent</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Availability */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">สถานะประกาศ (Availability)</label>
-                        <select
-                            {...register("availability")}
-                            className="w-full p-2 border border-slate-200 rounded-lg bg-yellow-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900"
-                        >
-                            <option value="available">✅ ว่าง (Available)</option>
-                            <option value="reserved">🟠 ติดจอง (Reserved)</option>
-                            <option value="sold">🔴 ขายแล้ว (Sold)</option>
-                            <option value="rented">🔴 เช่าแล้ว (Rented)</option>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Type</label>
+                        <select {...register("type")} className="w-full h-10 rounded-md border border-slate-200 px-3 py-2 text-sm">
+                            <option value="Condo">Condo</option>
+                            <option value="House">House</option>
+                            <option value="Townhome">Townhome</option>
+                            <option value="Land">Land</option>
+                            <option value="Commercial">Commercial</option>
                         </select>
                     </div>
 
-
-
-                    {/* Address */}
-                    <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Address</label>
-                        <input
-                            {...register("address")}
-                            type="text"
-                            placeholder="e.g. 123 Main St"
-                            className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white"
-                        />
-                        {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address.message}</p>}
-                        {state.errors?.address && <p className="text-red-500 text-xs mt-1">{state.errors.address[0]}</p>}
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Status</label>
+                        <select {...register("status")} className="w-full h-10 rounded-md border border-slate-200 px-3 py-2 text-sm">
+                            <option value="FOR_RENT">For Rent</option>
+                            <option value="FOR_SALE">For Sale</option>
+                        </select>
                     </div>
 
-                    {/* City */}
-                    <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">City</label>
-                        <input
-                            {...register("city")}
-                            type="text"
-                            placeholder="e.g. New York"
-                            className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white"
-                        />
-                        {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city.message}</p>}
-                        {state.errors?.city && <p className="text-red-500 text-xs mt-1">{state.errors.city[0]}</p>}
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Availability</label>
+                        <select {...register("availability")} className="w-full h-10 rounded-md border border-slate-200 px-3 py-2 text-sm">
+                            <option value="available">Available</option>
+                            <option value="rented">Rented</option>
+                            <option value="sold">Sold</option>
+                            <option value="reserved">Reserved</option>
+                        </select>
                     </div>
 
-                    {/* Specs */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Bedrooms</label>
-                            <input {...register("bedrooms")} type="number" className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white" />
-                            {errors.bedrooms && <p className="text-red-500 text-xs mt-1">{errors.bedrooms.message}</p>}
-                            {state.errors?.bedrooms && <p className="text-red-500 text-xs mt-1">{state.errors.bedrooms[0]}</p>}
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Bathrooms</label>
-                            <input {...register("bathrooms")} type="number" className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white" />
-                            {errors.bathrooms && <p className="text-red-500 text-xs mt-1">{errors.bathrooms.message}</p>}
-                            {state.errors?.bathrooms && <p className="text-red-500 text-xs mt-1">{state.errors.bathrooms[0]}</p>}
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">พื้นที่ (ตร.วา)</label>
-                            <input {...register("squareFeet")} placeholder="เช่น 50" type="number" className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white" />
-                            {errors.squareFeet && <p className="text-red-500 text-xs mt-1">{errors.squareFeet.message}</p>}
-                            {state.errors?.squareFeet && <p className="text-red-500 text-xs mt-1">{state.errors.squareFeet[0]}</p>}
-                        </div>
-                    </div>
-
-
-
-                    {/* Security & Amenities */}
-                    <div className="md:col-span-2">
-                        <h3 className="text-lg font-medium text-slate-800 mb-4 border-b pb-2">Amenities & Facilities</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-                            {/* Row 1: Numbers */}
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">Air Conditioners</label>
-                                <input {...register("airConditioners")} type="number" className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">Water Heaters</label>
-                                <input {...register("waterHeaters")} type="number" className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">Parking Spots</label>
-                                <input {...register("parkingSpots")} type="number" className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white" />
-                            </div>
-
-                            {/* Row 2: Selects */}
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">Furniture</label>
-                                <select {...register("furniture")} className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900">
-                                    <option value="none">None</option>
-                                    <option value="partial">Partial</option>
-                                    <option value="full">Full Furnished</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">Appliances</label>
-                                <select {...register("appliances")} className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900">
-                                    <option value="none">None</option>
-                                    <option value="partial">Partial</option>
-                                    <option value="full">Full</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">Pet Friendly</label>
-                                <select {...register("petFriendly")} className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900">
-                                    <option value="no">No</option>
-                                    <option value="yes">Yes</option>
-                                    <option value="negotiable">Negotiable</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-
-                    {/* Description */}
-                    <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
-                        <textarea
-                            {...register("description")}
-                            rows={4}
-                            className="w-full px-4 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 bg-white"
-                            placeholder="Describe the property..."
-                        />
-                        {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description.message}</p>}
-                        {state.errors?.description && <p className="text-red-500 text-xs mt-1">{state.errors.description[0]}</p>}
-                    </div>
-
-                    {/* Image Upload Area */}
-                    <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-slate-700 mb-2">Property Images (Select Multiple)</label>
-
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                            {previews.map((src, index) => (
-                                <div key={index} className={`relative aspect-square rounded-lg overflow-hidden border-2 group ${index === 0 ? 'border-indigo-500 shadow-md ring-2 ring-indigo-200' : 'border-slate-200'}`}>
-                                    <Image
-                                        src={src}
-                                        alt={`Preview ${index}`}
-                                        fill
-                                        className="object-cover"
-                                    />
-
-                                    {/* Cover Badge */}
-                                    {index === 0 && (
-                                        <div className="absolute top-2 left-2 bg-indigo-600 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded-full shadow-sm z-10">
-                                            ★ รูปปก (Cover)
-                                        </div>
-                                    )}
-
-                                    {/* Remove Button */}
-                                    <button
-                                        type="button"
-                                        onClick={() => removeFile(index)}
-                                        className="absolute top-2 right-2 bg-white/90 text-red-500 p-1 rounded-full hover:bg-white hover:text-red-600 transition-colors shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100"
-                                        aria-label="Remove image"
-                                        title="Remove image"
-                                    >
-                                        <X className="h-4 w-4" />
-                                    </button>
-                                </div>
-                            ))}
-
-                            {/* Upload Button Block */}
-                            <label className="cursor-pointer border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center aspect-square hover:bg-slate-50 hover:border-indigo-400 transition-colors bg-slate-50/50">
-                                <div className="p-3 bg-indigo-50 rounded-full mb-2 text-indigo-500">
-                                    <UploadCloud className="h-6 w-6" />
-                                </div>
-                                <span className="text-sm font-medium text-slate-600">Add Images</span>
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    className="hidden"
-                                    onChange={handleFileChange}
-                                />
-                            </label>
-                        </div>
-                        <p className="text-xs text-slate-400">
-                            First image will be used as the cover. You can upload up to 10 images.
-                        </p>
-
-                        {/* Hidden Input to actually pass files to the server action! 
-                            Wait, hidden inputs can't hold File objects for standard form submission in that way.
-                            Since we use 'action={formAction}', the formData will automatically contain fields from the form.
-                            BUT 'input type="file"' only contains *currently* selected files in that input.
-                            We have a custom 'files' state. We need to append these to the FormData manually.
-                            
-                            Workaround: We use the input directly for selection, but for *submission*, 
-                            UseActionState doesn't easily let us intercept and modify FormData passed to the server action 
-                            unless we wrap the action or use onSubmit.
-                            
-                            Actually, simpler: We keep the <input type="file" multiple name="images" /> but we need to control it.
-                            Controlled file inputs are hard.
-                            
-                            Alternative: We will just rely on the user selecting all files at once? 
-                            The user asked for "Append" logic ("เอาไฟล์ใหม่ไปต่อท้าย").
-                            This implies we MUST handle the FormData formatting manually.
-                            
-                            Solution: We wrap the formAction.
-                         */}
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">City</label>
+                        <Input {...register("city")} />
                     </div>
                 </div>
 
-                <div className="mt-8 flex justify-end gap-4">
-                    <Link href="/admin/properties">
-                        <Button variant="outline" type="button">Cancel</Button>
-                    </Link>
+                <div className="space-y-2">
+                    <label className="text-sm font-medium">Address</label>
+                    <Input {...register("address")} placeholder="Full address" />
+                </div>
 
-                    {/* 
-                        We intercept the submit button to invoke a custom handler 
-                        that ensures our 'files' state is sent.
-                        However, 'formAction' from useActionState is a dispatch function.
-                        We can create a new FormData, populate it, and call formAction(newFormData).
-                    */}
-                    <Button
-                        type="submit"
-                        disabled={isPending}
-                        className="bg-indigo-600 hover:bg-indigo-700 min-w-[120px]"
-                        formAction={(formData) => {
-                            // Append our state files to the formData
-                            // First, remove any 'images' that might have come from the input itself (if we gave it a name)
-                            formData.delete("images")
+                <div className="space-y-2">
+                    <label className="text-sm font-medium">Description</label>
+                    <Textarea {...register("description")} className="h-32" />
+                </div>
+            </div>
 
-                            files.forEach((file) => {
-                                formData.append("images", file)
-                            })
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
+                <h3 className="text-lg font-semibold text-slate-900 border-b pb-2">Property Details</h3>
 
-                            formAction(formData)
-                        }}
-                    >
-                        {isPending ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Saving...
-                            </>
-                        ) : (
-                            initialData ? "Update Property" : "Create Property"
-                        )}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Bedrooms</label>
+                        <Input type="number" {...register("bedrooms")} />
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Bathrooms</label>
+                        <Input type="number" {...register("bathrooms")} />
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Size (sqm)</label>
+                        <Input type="number" {...register("squareFeet")} />
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Parking Spots</label>
+                        <Input type="number" {...register("parkingSpots")} />
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Furniture</label>
+                        <select {...register("furniture")} className="w-full h-10 rounded-md border border-slate-200 px-3 py-2 text-sm">
+                            <option value="none">None</option>
+                            <option value="partial">Partial</option>
+                            <option value="fully">Fully Furnished</option>
+                        </select>
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">Pet Friendly</label>
+                        <select {...register("petFriendly")} className="w-full h-10 rounded-md border border-slate-200 px-3 py-2 text-sm">
+                            <option value="no">No</option>
+                            <option value="yes">Yes</option>
+                            <option value="negotiable">Negotiable</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
+                <div className="flex items-center justify-between border-b pb-2">
+                    <h3 className="text-lg font-semibold text-slate-900">Images</h3>
+                    <Button type="button" variant="outline" size="sm" onClick={handleAddImage}>
+                        <Plus className="w-4 h-4 mr-2" /> Add URL
                     </Button>
                 </div>
 
-                {state.message && (
-                    <div className="mt-4 p-4 bg-red-50 text-red-600 rounded-md text-sm border border-red-100">
-                        {state.message}
-                    </div>
-                )}
+                <div className="space-y-4">
+                    {imageUrls.map((url, index) => (
+                        <div key={index} className="flex gap-2">
+                            <Input
+                                value={url}
+                                onChange={(e) => handleImageChange(index, e.target.value)}
+                                placeholder="https://example.com/image.jpg"
+                            />
+                            {imageUrls.length > 1 && (
+                                <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveImage(index)}>
+                                    <Trash className="w-4 h-4 text-red-500" />
+                                </Button>
+                            )}
+                        </div>
+                    ))}
+                    <p className="text-xs text-slate-500">Paste direct image URLs here (e.g. from Google Drive, Imgur, or Cloudinary)</p>
+                </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+                <Button type="button" variant="outline" onClick={() => router.back()}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading} className="bg-indigo-600 hover:bg-indigo-700 text-white min-w-[120px]">
+                    {isLoading ? (
+                        <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Saving...
+                        </>
+                    ) : (
+                        <>
+                            <Save className="mr-2 h-4 w-4" />
+                            Save Property
+                        </>
+                    )}
+                </Button>
             </div>
         </form>
     )
