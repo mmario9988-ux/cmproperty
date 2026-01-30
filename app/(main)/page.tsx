@@ -9,40 +9,47 @@ import { Phone, MessageCircle, ArrowRight, Star } from "lucide-react"
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
-  const featuredProperties = await prisma.property.findMany({
-    where: {
-      status: {
-        in: ['FOR_SALE', 'FOR_RENT']
-      }
-    },
-    orderBy: {
-      createdAt: 'desc'
-    },
-    take: 6,
-    include: {
-      images: true,
-    }
-  })
+  let properties: any[] = []
 
-  // Normalize property data for PropertyCard
-  const properties = featuredProperties.map(p => ({
-    id: p.id,
-    title: p.title,
-    price: Number(p.price),
-    address: p.address,
-    bedrooms: p.bedrooms,
-    bathrooms: p.bathrooms,
-    squareFeet: p.squareFeet || 0,
-    image: p.images[0]?.url || '/placeholder-house.jpg',
-    status: p.status as "FOR_SALE" | "FOR_RENT",
-    availability: p.availability,
-    airConditioners: p.airConditioners,
-    waterHeaters: p.waterHeaters,
-    parkingSpots: p.parkingSpots,
-    furniture: p.furniture,
-    appliances: p.appliances,
-    petFriendly: p.petFriendly,
-  }))
+  try {
+    const featuredProperties = await prisma.property.findMany({
+      where: {
+        status: {
+          in: ['FOR_SALE', 'FOR_RENT']
+        }
+      },
+      orderBy: {
+        createdAt: 'desc'
+      },
+      take: 6,
+      include: {
+        images: true,
+      }
+    })
+
+    // Normalize property data for PropertyCard
+    properties = featuredProperties.map(p => ({
+      id: p.id,
+      title: p.title,
+      price: Number(p.price),
+      address: p.address,
+      bedrooms: p.bedrooms,
+      bathrooms: p.bathrooms,
+      squareFeet: p.squareFeet || 0,
+      image: p.images?.[0]?.url || '/placeholder-house.jpg',
+      status: p.status as "FOR_SALE" | "FOR_RENT",
+      availability: p.availability,
+      airConditioners: p.airConditioners,
+      waterHeaters: p.waterHeaters,
+      parkingSpots: p.parkingSpots,
+      furniture: p.furniture,
+      appliances: p.appliances,
+      petFriendly: p.petFriendly,
+    }))
+  } catch (error) {
+    console.error("Failed to fetch properties:", error)
+    // You could handle this by returning a specific error state or just letting the page render with empty properties
+  }
 
   return (
     <main className="min-h-screen bg-slate-50">
